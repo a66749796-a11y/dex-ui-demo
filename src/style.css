@@ -1,0 +1,220 @@
+/* ========================================
+   Base styles from original UI prototype
+   改造重点：safe-area + standalone + dvh
+   ======================================== */
+:root {
+  --line: #dfe5ee;
+  --bg-primary: #0b1220;
+  --text-primary: #1E2329;
+  --text-secondary: #707A8A;
+  --blue: #F7931A;
+  --green: #19C37D;
+  --red: #f45b73;
+  
+  /* iOS安全区域 - 统一变量（关键！所有页面统一引用） */
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+
+  /* 简写变量，方便各组件引用 */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+
+  /* 底部 Tab Bar 高度（不含 safe-area） */
+  --tabbar-height: 64px;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  /* 修 (PWA 沉浸式): html + body 同色, 防 iOS rubber-band overscroll 时露白底.
+     #FAFAFA 与 manifest theme_color / index.html theme-color / TabBar bg 完全一致,
+     形成 status bar → 内容 → TabBar → home indicator safe-area 无缝色块. */
+  background: #FAFAFA; /* Dex 橘黄白主背景 */
+  color: var(--text-primary);
+  width: 100%;
+  min-height: 100%;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+}
+
+/* 浏览器模式：html/body 不锁定高度，让内容自然流动 */
+html.is-browser, .is-browser body {
+  overflow: visible;
+  height: auto;
+}
+
+/* 修 (PWA 沉浸式 v4): 不再 overflow:hidden 锁 body 高度.
+   锁高度让 body 只占 viewport 高 (不含 safe-area-inset-bottom),
+   导致 TabBar fixed bottom:0 锚到 viewport 底, 跟 device 真底之间
+   留 ~34px home indicator 区不被任何 element 覆盖, 显白边.
+   改 min-height:100dvh + 自由溢出, 让 body 一直延伸到 device 真底. */
+html.is-standalone, .is-standalone body {
+  min-height: 100%;
+  min-height: 100dvh;
+  /* 仍禁止 overscroll bounce (iOS rubber-band 效果会露白底) */
+  overscroll-behavior: none;
+}
+
+/* v33: html::before 全屏 fixed 米黄兜底. 之前用 100lvh, 在 iOS PWA 冷启动首帧
+   viewport 单位算错时会短一截 (用户报"打开下面有空区, 双击后变上面有空区, 再双击平整").
+   改用纯 inset:0 + 不指定 height — fixed positioning 会用 initial containing block
+   (= 物理屏), 不依赖任何 viewport unit, 不会随 layout 抖动. */
+html::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: #FAFAFA;
+  z-index: -1000;
+  pointer-events: none;
+}
+html.theme-dark::before {
+  background: #0B0E11;
+}
+
+/* v24: 物理底兜底 filler (仅 standalone PWA).
+   iOS PWA 经常把 fixed bottom:0 锚到 safe-area 顶, 让 home indicator 那 ~34px
+   露出 html::before 的米黄底色看起来像空区. 这里再加一层米黄 fixed 条,
+   即使 tabbar 没贴到物理底, 视觉上也是 tabbar 米黄 → home indicator 米黄无缝.
+   z-index:99 在 tabbar(100) 下方, home indicator 系统白条上方.
+   仅 standalone 启用, Safari 不会多出 34px 米黄条. */
+.is-standalone body::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* v33: 用 max(env(), 34px) 而非 var(--sab), 避免 --sab 第一帧为 0 导致兜底失效.
+     iPhone X+ home indicator 永远 34px, 直接用 CSS 硬保底, 不依赖 JS/inline 注入. */
+  height: max(env(safe-area-inset-bottom, 34px), 34px);
+  background: #FAFAFA;
+  z-index: 99;
+  pointer-events: none;
+}
+html.theme-dark.is-standalone body::after,
+.is-standalone html.theme-dark body::after {
+  background: #0B0E11;
+}
+
+#app {
+  width: 100%;
+  min-height: 100svh;   /* small viewport - 确保最小高度 */
+  min-height: 100dvh;   /* dynamic viewport - 适配浏览器工具栏 */
+  background: #FAFAFA; /* Dex 橘黄白主背景 */
+  position: relative;
+}
+
+/* standalone 模式下 #app 锁定为全屏 */
+.is-standalone #app {
+  height: 100dvh;
+}
+
+/* 浏览器模式下 #app 自然流动 */
+.is-browser #app {
+  height: auto;
+  min-height: 100dvh;
+}
+
+/* 允许输入框选择文本 */
+input, textarea, [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ============================================================
+   桌面/iframe 预览: 模拟手机框 (.is-desktop 由 main.ts JS 添加)
+   - 真手机 (touch + 窄屏) 不会有此 class, 自然全屏铺满
+   - 桌面/iPad/Windsurf iframe 都会有 .is-desktop, 模拟 393x852 框
+   ============================================================ */
+:root.is-desktop body {
+  background: var(--desktop-frame-bg, #F2E8C0);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+:root.is-desktop #app {
+  width: 393px;
+  height: min(852px, calc(100vh - 40px));  /* 优先 852, viewport 矮时自适应 */
+  max-height: 852px;
+  min-height: 600px;
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.18);
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* 关键 1: .app 必须 100% 填充 #app, 覆盖默认 100dvh */
+:root.is-desktop #app .app {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 100% !important;
+}
+
+/* 关键 2: bottom-nav 用 absolute 贴 #app 底, 不溢出 viewport */
+:root.is-desktop #app .bottom-nav {
+  position: absolute !important;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto !important;
+}
+
+/* 内容区滚动条隐藏 */
+:root.is-desktop #app .page-wrap::-webkit-scrollbar { display: none; width: 0; height: 0; }
+:root.is-desktop #app .page-wrap { scrollbar-width: none; -ms-overflow-style: none; }
+
+/* 关键 3: 桌面手机框下, .phone 不再强制 100dvh, 让内容自然撑开 + 滚动 */
+:root.is-desktop #app .phone {
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+/* 主题对应的桌面外框色 */
+:root.theme-dex  { --desktop-frame-bg: #F2E8C0; }
+:root.theme-light { --desktop-frame-bg: #DDE2E8; }
+:root.theme-dark  { --desktop-frame-bg: #050608; }
+
+/* ===== 暗色全屏页面 (K线等) =====
+   当子页面添加 .dark-page 到 <html> 时激活
+   移除 class 后所有规则立即失效, 不影响其他页面 */
+html.dark-page,
+html.dark-page body {
+  background: #000000 !important;
+}
+html.dark-page #app {
+  background: #000000 !important;
+}
+html.dark-page .app {
+  background: #000000 !important;
+}
+html.dark-page .app-content {
+  background: #000000 !important;
+  padding-bottom: 0 !important;  /* 暗色页无底部Tab, 去掉预留空间 */
+}
+html.dark-page .page-wrap {
+  background: #000000 !important;
+}
+/* 桌面模式外框也变暗 */
+html.dark-page.is-desktop body {
+  background: #1a1a1a !important;
+}

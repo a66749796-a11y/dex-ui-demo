@@ -1,0 +1,722 @@
+/* 
+ * 比特币 DEX 设计系统
+ * 确保所有页面统一的交易所级别专业协调性
+ */
+
+:root {
+  /* 颜色系统 - Dex 比特调 (主流交易所 中性灰白 + 比特币橙做点缀, )
+   * 设计哲学:
+   *   - 主背景 / 卡 / 分割线 = 中性灰白 (跟 主流交易所 一致)
+   *   - 比特币橙 (--dex-orange) 仅用于 CTA / 活跃 tab / token 标识, 不做大面积底
+   *   - 替代之前 "橘黄渐变铺满" 的杂乱风格
+   */
+  --color-bg: #FAFAFA;     /* 中性极浅灰主背景 (主流交易所 同款 #FAFAFA) */
+  --color-card: #FFFFFF;   /* 卡片纯白 */
+  --color-soft: #F5F5F5;   /* 中性浅灰软底 (search / pill / chip) */
+  --color-line: #EAECEF;   /* 主流交易所 标准分割线 */
+  --color-text: #1E2329;   /* 主流交易所 主文字深灰 */
+  --color-sub: #707A8A;    /* 主流交易所 次要文字 */
+  --color-green: #19c37d;
+  --color-red: #f45b73;
+  /* (2026-05-11 极简调色板)
+   * 除 BTC logo (TokenIcon) 外, 全站只剩 3 个颜色:
+   *   1) 比特币橙 #F7931A  — 唯一品牌色 (CTA / accent / active tab / icon)
+   *   2) 涨绿     #19C37D  — 涨/成功 (语义色, 由 useThemeStore.colorRule 控制反转)
+   *   3) 跌红     #F45B73  — 跌/危险/警告 (同上)
+   * 黑白灰阶 monochrome 背景/文字不算颜色:
+   *   #FFFFFF / #FAFAFA / #F5F5F5 / #EAECEF / #707A8A / #1E2329 (light)
+   *   #0F0F0F / #1C1C21 / #2A2D34 / #B7BDC6 / #E6E8EB (dark)
+   * --color-blue / --color-amber 全部指向 --color-orange, 实现 "极简 3 色". */
+  --color-orange: #F7931A;
+  --color-blue: var(--color-orange);
+  --color-amber: var(--color-orange);
+
+  /* ===== 涨跌语义化 token (, 配合 useThemeStore.colorRule) =====
+   * 默认 'gr' 规则: 涨=绿 跌=红 (国际/加密惯例)
+   * 切 'rg' 规则: 涨=红 跌=绿 (国内 A 股习惯), 由根 class color-rule-rg 覆盖
+   * 组件应优先用 var(--up) / var(--down), 不要硬编码 --green / --red 语义
+   */
+  --up: var(--color-green);
+  --down: var(--color-red);
+  --up-bg: rgba(25, 195, 125, 0.12);
+  --down-bg: rgba(244, 91, 115, 0.12);
+  --up-flash-bg: rgba(25, 195, 125, 0.25);
+  --down-flash-bg: rgba(244, 91, 115, 0.25);
+
+  /* ===== Dex 比特币专属品牌色 (极简: 全部归口比特币橙) =====
+   * 原 --dex-yellow (#F7931A) / yellow-light (#F7931A) / yellow-soft (#F5F5F5) /
+   * dex-cream (#FAFAFA) / dex-grad-yellow 都指向比特币橙 #F7931A 或中性灰,
+   * 用户原话 "除 BTC logo 外不要超过 3 个颜色" — 所以装饰用的黄/金/暖白
+   * 一律折回纯品牌橙 (CTA) 或灰阶 (背景). 保留 token 名是为了向后兼容,
+   * 不直接 break 现有引用 var(--dex-yellow) 的 200+ 处. */
+  --dex-orange: #F7931A;                /* 比特币官方橙 (唯一品牌色) */
+  --dex-orange-dark: #C76E0A;           /* 深橙 (active 文字 hover) */
+  --dex-yellow: var(--dex-orange);     /* deprecated alias → 比特币橙 */
+  --dex-yellow-light: var(--dex-orange); /* deprecated alias → 比特币橙 */
+  --dex-yellow-soft: var(--color-soft); /* deprecated alias → 中性灰 #F5F5F5 */
+  --dex-cream: var(--color-bg);         /* deprecated alias → 极浅灰 #FAFAFA */
+
+  /* 渐变 (极简: 单色取代渐变, 避免视觉花) */
+  --dex-grad-yellow: var(--dex-orange);
+  --dex-grad-soft:   var(--color-soft);
+
+  /* 别名: --brand 系列指向比特币橙 */
+  --brand:        var(--dex-orange);
+  --brand-light:  var(--dex-orange);
+  --brand-dark:   var(--dex-orange-dark);
+  --brand-bg:     var(--color-bg);
+  --brand-glow:   rgba(247, 147, 26, 0.22);
+  
+  /* 向后兼容变量 - 用于现有页面 */
+  --bg: var(--color-bg);
+  --card: var(--color-card);
+  --soft: var(--color-soft);
+  --line: var(--color-line);
+  --text: var(--color-text);
+  --sub: var(--color-sub);
+  --green: var(--color-green);
+  --red: var(--color-red);
+  --blue: var(--color-blue);
+
+  /* 字体系统 - 交易所专业比例（4px倍数优化版） */
+  --font-size-base: 13px;                /* 基准字体大小（4px倍数） - 缩小一点 */
+  --font-size-xs: 9px;                   /* 极小文字（4px倍数） - 缩小一点 */
+  --font-size-sm: 12px;                  /* 次要文字（4px倍数） - 缩小一点 */
+  --font-size-md: 13px;                  /* 正文（4px倍数） - 缩小一点 */
+  --font-size-lg: 16px;                  /* 重要文字（4px倍数） - 缩小一点 */
+  --font-size-xl: 18px;                  /* 标题（4px倍数） - 缩小一点 */
+  --font-size-2xl: 22px;                 /* 大标题（4px倍数） - 缩小一点 */
+  --font-size-3xl: 26px;                 /* 超大标题（4px倍数） - 缩小一点 */
+  --font-size-4xl: 30px;                 /* 数字显示（4px倍数） - 缩小一点 */
+  
+  /* 向后兼容字体变量 */
+  --font-size-1: var(--font-size-xs);
+  --font-size-2: var(--font-size-sm);
+  --font-size-3: var(--font-size-md);
+  --font-size-4: var(--font-size-lg);
+  --font-size-5: var(--font-size-xl);
+  --font-size-6: var(--font-size-2xl);
+  --font-size-7: var(--font-size-3xl);
+  --font-size-8: var(--font-size-4xl);
+  
+  /* 字体权重 */
+  --font-weight-normal: 400;
+  --font-weight-medium: 600;
+  --font-weight-bold: 700;
+  --font-weight-black: 900;
+  
+  /* 间距系统（4px倍数优化版） */
+  --space-xxs: 4px;                      /* 极小间距（1×4） - 缩小一点 */
+  --space-xs: 8px;                       /* 小间距（2×4） - 缩小一点 */
+  --space-sm: 12px;                      /* 中等小间距（3×4） - 缩小一点 */
+  --space-md: 16px;                      /* 中等间距（4×4） - 缩小一点 */
+  --space-lg: 20px;                      /* 大间距（5×4） - 缩小一点 */
+  --space-xl: 24px;                      /* 超大间距（6×4） - 缩小一点 */
+  --space-2xl: 32px;                     /* 特大间距（8×4） - 缩小一点 */
+  
+  /* 向后兼容间距变量 */
+  --gap-xs: var(--space-xs);
+  --gap-sm: var(--space-sm);
+  --gap-md: var(--space-md);
+  --gap-lg: var(--space-lg);
+  --gap-xl: var(--space-xl);
+  
+  /* 圆角系统 */
+  --radius-xs: 4px;                      /* 小圆角 */
+  --radius-sm: 8px;                      /* 中等小圆角 */
+  --radius-md: 12px;                     /* 中等圆角 */
+  --radius-lg: 16px;                     /* 大圆角 */
+  --radius-xl: 20px;                     /* 超大圆角 */
+  --radius-full: 9999px;                 /* 圆形 */
+  
+  /* 向后兼容圆角变量 */
+  --border-radius-xs: var(--radius-xs);
+  --border-radius-sm: var(--radius-sm);
+  --border-radius-md: var(--radius-md);
+  --border-radius-lg: var(--radius-lg);
+  --border-radius-xl: var(--radius-xl);
+  
+  /* 阴影系统 */
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.10);
+  
+  /* 动画速度 - 交易所要求快速响应 */
+  --transition-fast: 0.1s;
+  --transition-normal: 0.15s;
+  --transition-slow: 0.2s;
+  
+  /* 向后兼容动画变量 */
+  --animation-fast: var(--transition-fast);
+  --animation-normal: var(--transition-normal);
+  --animation-slow: var(--transition-slow);
+  
+  /* z-index 层级系统 - 防止重叠 */
+  --z-index-base: 1;
+  --z-index-dropdown: 1000;
+  --z-index-sticky: 1020;
+  --z-index-fixed: 1030;
+  --z-index-modal-backdrop: 1040;
+  --z-index-modal: 1050;
+  --z-index-popover: 1060;
+  --z-index-tooltip: 1070;
+  --z-index-toast: 1080;
+  --z-index-max: 9999;                   /* 最高层级 */
+  
+  /* 按钮系统（优化版） */
+  --button-height-sm: 32px;              /* 缩小一点 */
+  --button-height-md: 38px;              /* 缩小一点 */
+  --button-height-lg: 48px;              /* 缩小一点 */
+  --button-height-xl: 56px;              /* 缩小一点 */
+  
+  /* 图标系统（优化版） */
+  --icon-size-xs: 14px;                  /* 缩小一点 */
+  --icon-size-sm: 18px;                  /* 缩小一点 */
+  --icon-size-md: 22px;                  /* 缩小一点 */
+  --icon-size-lg: 28px;                  /* 缩小一点 */
+  --icon-size-xl: 36px;                  /* 缩小一点 */
+  --icon-size-2xl: 44px;                 /* 缩小一点 */
+  --icon-size-3xl: 52px;                 /* 缩小一点 */
+}
+
+/* 工具类 */
+.ds-font-xs { font-size: var(--font-size-xs); }
+.ds-font-sm { font-size: var(--font-size-sm); }
+.ds-font-md { font-size: var(--font-size-md); }
+.ds-font-lg { font-size: var(--font-size-lg); }
+.ds-font-xl { font-size: var(--font-size-xl); }
+.ds-font-2xl { font-size: var(--font-size-2xl); }
+.ds-font-3xl { font-size: var(--font-size-3xl); }
+.ds-font-4xl { font-size: var(--font-size-4xl); }
+
+.ds-font-normal { font-weight: var(--font-weight-normal); }
+.ds-font-medium { font-weight: var(--font-weight-medium); }
+.ds-font-bold { font-weight: var(--font-weight-bold); }
+.ds-font-black { font-weight: var(--font-weight-black); }
+
+.ds-space-xxs { margin: var(--space-xxs); padding: var(--space-xxs); }
+.ds-space-xs { margin: var(--space-xs); padding: var(--space-xs); }
+.ds-space-sm { margin: var(--space-sm); padding: var(--space-sm); }
+.ds-space-md { margin: var(--space-md); padding: var(--space-md); }
+.ds-space-lg { margin: var(--space-lg); padding: var(--space-lg); }
+.ds-space-xl { margin: var(--space-xl); padding: var(--space-xl); }
+.ds-space-2xl { margin: var(--space-2xl); padding: var(--space-2xl); }
+
+.ds-radius-xs { border-radius: var(--radius-xs); }
+.ds-radius-sm { border-radius: var(--radius-sm); }
+.ds-radius-md { border-radius: var(--radius-md); }
+.ds-radius-lg { border-radius: var(--radius-lg); }
+.ds-radius-xl { border-radius: var(--radius-xl); }
+.ds-radius-full { border-radius: var(--radius-full); }
+
+.ds-transition-fast { transition: all var(--transition-fast); }
+.ds-transition-normal { transition: all var(--transition-normal); }
+.ds-transition-slow { transition: all var(--transition-slow); }
+
+.ds-z-index-dropdown { z-index: var(--z-index-dropdown); }
+.ds-z-index-fixed { z-index: var(--z-index-fixed); }
+.ds-z-index-modal { z-index: var(--z-index-modal); }
+.ds-z-index-popover { z-index: var(--z-index-popover); }
+.ds-z-index-tooltip { z-index: var(--z-index-tooltip); }
+
+/* ========================================================================
+   主题切换: 三套色板覆盖 (Dex 橘黄白 / Light 清白 / Dark 深夜黑)
+   切换由 useThemeStore 在 :root 上加 .theme-dex / .theme-light / .theme-dark
+   :root 默认 = dex, 所以无 class 时也是 Dex 橘黄白
+   ======================================================================== */
+
+/* 比特调 (: 主流交易所 中性灰白 + 比特币橙点缀, 默认主题) */
+:root.theme-dex {
+  --color-bg: #FAFAFA;
+  --color-card: #FFFFFF;
+  --color-soft: #F5F5F5;
+  --color-line: #EAECEF;
+  --color-text: #1E2329;
+  --color-sub: #707A8A;
+  --bg: #FAFAFA;
+  --card: #FFFFFF;
+  --soft: #F5F5F5;
+  --line: #EAECEF;
+  --text: #1E2329;
+  --sub: #707A8A;
+  --orange: #F7931A;
+  --green: #19c37d;
+  --red: #f45b73;
+}
+
+/* Light 清白 (中性灰白, 无暖橙调)
+ * 2026-05-10 按 主流交易所 浅色页风格微调 (用户原话: "清白调也很多视觉没协调"):
+ *   - bg 微冷耸 #F5F7FA (深度)
+ *   - text 加蔸 #1E2329 (不用纯黑, 主流交易所 同款深蛋壳色)
+ *   - sub 加深一档 #707A8A (#707A8A 在白底上偏淺读不清)
+ *   - up/down 同 主流交易所 (与 dark 保持一致)
+ *   - amber 同主题金黄 #F7931A
+ */
+:root.theme-light {
+  --color-bg: #F5F7FA;
+  --color-card: #FFFFFF;
+  --color-soft: #F0F2F5;
+  --color-line: #E6E8EB;
+  --color-text: #1E2329;
+  --color-sub: #707A8A;
+  --color-green: #19C37D;
+  --color-red: #F45B73;
+  --color-amber: #F7931A;
+  --bg: #F5F7FA;
+  --card: #FFFFFF;
+  --soft: #F0F2F5;
+  --line: #E6E8EB;
+  --text: #1E2329;
+  --sub: #707A8A;
+  --orange: #F7931A;
+  --green: #19C37D;
+  --red: #F45B73;
+}
+
+/* Dark 深夜黑 — 全量 token 分叉 ()
+ * 2026-05-10 按 主流交易所 深色页风格微调 (用户原话: "深黑夜很多视觉没协调"):
+ *   - bg/card 采用 带蔸色的冷黑 (通用 #0e0f13/#1a1d24), 不造纯黑刺眼
+ *   - text 不用纯白 (#F5F5F5→#EAECEF), 减少长时间阅读疲劳
+ *   - line 加中一个明度台阶 (#2A→#2B3139), 卡片分隔更准确
+ *   - up/down 提饱和 (主流交易所 同款 #19C37D/#F45B73), 几率画面不发灯
+ */
+:root.theme-dark {
+  /* 基础 9 token */
+  --color-bg: #0B0E11;
+  --color-card: #1A1D24;
+  --color-soft: #20232A;
+  --color-line: #2B3139;
+  --color-text: #EAECEF;
+  --color-sub: #848E9C;
+  --color-green: #19C37D;
+  --color-red: #F45B73;
+  --color-amber: #F7931A;
+
+  /* Dex 品牌色 (dark 下保持金黄, 但软底调深) */
+  --dex-yellow: #F7931A;
+  --dex-yellow-light: #F7931A;
+  --dex-yellow-soft: #2A2410;       /* 深褐黄软底 (替代亮 #F5F5F5) */
+  --dex-orange: #F7931A;
+  --dex-orange-dark: #FFB14A;       /* dark 下用亮橙 (原 #C76E0A 在黑底不可见) */
+  --dex-cream: #18181B;             /* dark 下卡底 */
+
+  /* 渐变 */
+  --dex-grad-yellow: linear-gradient(135deg, #F7931A 0%, #F7931A 100%);
+  --dex-grad-soft:   linear-gradient(135deg, #18181B 0%, #2A2410 100%);
+
+  /* brand 别名 */
+  --brand-bg:   var(--dex-cream);
+  --brand-glow: rgba(247, 147, 26, 0.32);
+
+  /* 涨跌语义 token (dark 下脉冲底色加深, 避免过亮刺眼) */
+  --up: var(--color-green);
+  --down: var(--color-red);
+  --up-bg: rgba(25, 195, 125, 0.18);
+  --down-bg: rgba(244, 91, 115, 0.18);
+  --up-flash-bg: rgba(25, 195, 125, 0.32);
+  --down-flash-bg: rgba(244, 91, 115, 0.32);
+
+  /* 向后兼容 */
+  --bg: var(--color-bg);
+  --card: var(--color-card);
+  --soft: var(--color-soft);
+  --line: var(--color-line);
+  --text: var(--color-text);
+  --sub: var(--color-sub);
+  --green: var(--color-green);
+  --red: var(--color-red);
+  --orange: var(--dex-orange);
+}
+
+/* Dark 下 colorRule rg 也要加深 */
+:root.theme-dark.color-rule-rg {
+  --up: var(--color-red);
+  --down: var(--color-green);
+  --up-bg: rgba(244, 91, 115, 0.18);
+  --down-bg: rgba(25, 195, 125, 0.18);
+  --up-flash-bg: rgba(244, 91, 115, 0.32);
+  --down-flash-bg: rgba(25, 195, 125, 0.32);
+}
+
+/* Dark 模式: html/body/#app 强制覆盖 (style.css 写死的也跟着) */
+:root.theme-dark,
+:root.theme-dark body,
+:root.theme-dark #app { background: #0B0E11 !important; color: #EAECEF; }
+
+:root.theme-light body,
+:root.theme-light #app { background: #F5F7FA !important; }
+
+:root.theme-dex body,
+:root.theme-dex #app { background: #FAFAFA !important; }
+
+/* ============ 三主题统一兜底 (避免页面级硬编码冲突) ============ */
+/* 所有 .phone / .scope-* 容器的背景跟随主题, 让全局统一 */
+.phone,
+[class^="scope-"],
+[class*=" scope-"] {
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* dark 主题: 浏览器原生控件(滚动条/输入框)也跟暗 */
+:root.theme-dark { color-scheme: dark; }
+:root.theme-light, :root.theme-dex { color-scheme: light; }
+
+/* dark 主题: 防止 #111 / #333 等深色字在黑底不可见, 提亮所有标题级文字 */
+:root.theme-dark h1,
+:root.theme-dark h2,
+:root.theme-dark h3,
+:root.theme-dark h4,
+:root.theme-dark h5 {
+  color: var(--text);
+}
+
+/* dark 主题: 让常见硬编码白底容器跟暗 (兜底, 不破坏 light/dex) */
+:root.theme-dark .scope-home_static_v5 [style*="background: #fff"],
+:root.theme-dark .scope-home_static_v5 [style*="background:#fff"] {
+  background: var(--card) !important;
+}
+
+/* ============================================================
+ * 2026-05-10 主流交易所 深色兜底: 全局覆盖高频硬编码 inline style
+ * 背景: 项目代码中 ~728 处硬编码白底/黑字, 不可能逐个改,
+ * 这里用 attribute selector 全局一次纶过去 (只在 dark 模式生效).
+ * Light/Dex 主题不受影响. 仅能救 inline 硬编码, scoped <style>
+ * 内的需要各页面自己采用 var(--card) 之后才会变.
+ * ============================================================ */
+
+/* 白底 / 超浅灰底 → dark card */
+:root.theme-dark [style*="background: #fff"],
+:root.theme-dark [style*="background:#fff"],
+:root.theme-dark [style*="background: white"],
+:root.theme-dark [style*="background:white"],
+:root.theme-dark [style*="background-color: #fff"],
+:root.theme-dark [style*="background-color:#fff"],
+:root.theme-dark [style*="background-color: white"],
+:root.theme-dark [style*="background-color:white"],
+:root.theme-dark [style*="background: #FFF"],
+:root.theme-dark [style*="background:#FFF"],
+:root.theme-dark [style*="background: #FFFFFF"],
+:root.theme-dark [style*="background:#FFFFFF"],
+:root.theme-dark [style*="background: #fafafa"],
+:root.theme-dark [style*="background: #FAFAFA"],
+:root.theme-dark [style*="background: #f5f5f5"],
+:root.theme-dark [style*="background: #F5F5F5"] {
+  background: var(--color-card) !important;
+  background-color: var(--color-card) !important;
+}
+
+/* 浅灰底 (#f0-f9 系) → dark soft (二级灰) */
+:root.theme-dark [style*="background: #f7"],
+:root.theme-dark [style*="background:#f7"],
+:root.theme-dark [style*="background: #f8"],
+:root.theme-dark [style*="background:#f8"],
+:root.theme-dark [style*="background: #f1"],
+:root.theme-dark [style*="background:#f1"],
+:root.theme-dark [style*="background: #f2"],
+:root.theme-dark [style*="background:#f2"],
+:root.theme-dark [style*="background: #ECEFF"],
+:root.theme-dark [style*="background: #eceff"] {
+  background: var(--color-soft) !important;
+}
+
+/* 深黑字 (#000/#111/#222/#333) → dark text */
+:root.theme-dark [style*="color: #000"],
+:root.theme-dark [style*="color:#000"],
+:root.theme-dark [style*="color: black"],
+:root.theme-dark [style*="color:black"],
+:root.theme-dark [style*="color: #111"],
+:root.theme-dark [style*="color:#111"],
+:root.theme-dark [style*="color: #222"],
+:root.theme-dark [style*="color:#222"],
+:root.theme-dark [style*="color: #1A1410"],
+:root.theme-dark [style*="color: #1a1410"] {
+  color: var(--color-text) !important;
+}
+
+/* 中灰字 (#666/#888/#999) → dark sub (二级文本) */
+:root.theme-dark [style*="color: #666"],
+:root.theme-dark [style*="color:#666"],
+:root.theme-dark [style*="color: #888"],
+:root.theme-dark [style*="color:#888"],
+:root.theme-dark [style*="color: #999"],
+:root.theme-dark [style*="color:#999"],
+:root.theme-dark [style*="color: #9C8270"],
+:root.theme-dark [style*="color: #9c8270"] {
+  color: var(--color-sub) !important;
+}
+
+/* 浅灰边框 → dark line */
+:root.theme-dark [style*="border-color: #e"],
+:root.theme-dark [style*="border-color:#e"],
+:root.theme-dark [style*="border-color: #f"],
+:root.theme-dark [style*="border-color:#f"],
+:root.theme-dark [style*="border: 1px solid #e"],
+:root.theme-dark [style*="border:1px solid #e"],
+:root.theme-dark [style*="border: 1px solid #d"],
+:root.theme-dark [style*="border:1px solid #d"],
+:root.theme-dark [style*="border-top: 1px solid #e"],
+:root.theme-dark [style*="border-bottom: 1px solid #e"] {
+  border-color: var(--color-line) !important;
+}
+
+/* dark 下输入框/按钮底调一致化 (常见项目默认 input/button 背景) */
+:root.theme-dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+:root.theme-dark textarea,
+:root.theme-dark select {
+  background-color: var(--color-soft);
+  color: var(--color-text);
+  border-color: var(--color-line);
+}
+:root.theme-dark input::placeholder,
+:root.theme-dark textarea::placeholder { color: var(--color-sub); }
+
+/* dark 下滚动条优化 (Webkit) */
+:root.theme-dark ::-webkit-scrollbar { width: 6px; height: 6px; }
+:root.theme-dark ::-webkit-scrollbar-track { background: transparent; }
+:root.theme-dark ::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 3px;
+}
+:root.theme-dark ::-webkit-scrollbar-thumb:hover { background: var(--color-sub); }
+
+/* dark 下选中高亮色 */
+:root.theme-dark ::selection {
+  background: rgba(247, 147, 26, 0.32);
+  color: var(--color-text);
+}
+
+/* ============================================================
+ * 2026-05-10 (二): dark 下通用 class / 阴影 / icon 视觉协调
+ * ============================================================ */
+
+/* 通用 .card / .panel / .ds-card / .row 在 dark 下兜底, 避免 scoped <style>
+ * 内的硬编码 white 背景在 dark 下仍是亮块. 优先级: 0,0,1,1 < 页面 scoped,
+ * 所以只对**未被 scoped 覆盖**的元素生效, 不破坏现有页面布局. */
+:root.theme-dark .card,
+:root.theme-dark .panel,
+:root.theme-dark .ds-card,
+:root.theme-dark .ds-panel,
+:root.theme-dark .sheet,
+:root.theme-dark .modal-content,
+:root.theme-dark .dialog-content {
+  background: var(--color-card);
+  color: var(--color-text);
+}
+
+/* dark 下通用 list row 分隔线兜底 */
+:root.theme-dark .row,
+:root.theme-dark .list-row,
+:root.theme-dark .ds-row {
+  border-color: var(--color-line);
+}
+
+/* dark 下黑色 SVG icon (常见 stroke="#000" / fill="#000" / currentColor 默认)
+ * 反转为亮色, 让原本 light 模式设计的图标在 dark 也能看清.
+ * 注: 仅对 stroke/fill 严格为黑的 SVG 生效, 已用 currentColor 的 SVG 不受影响. */
+:root.theme-dark svg [stroke="#000"],
+:root.theme-dark svg [stroke="#000000"],
+:root.theme-dark svg [stroke="black"] {
+  stroke: var(--color-text);
+}
+:root.theme-dark svg [fill="#000"],
+:root.theme-dark svg [fill="#000000"],
+:root.theme-dark svg [fill="black"] {
+  fill: var(--color-text);
+}
+
+/* dark 下 disabled 状态文本对比度调整 (默认 50% 不透明在黑底变 #555 难看清) */
+:root.theme-dark :disabled,
+:root.theme-dark [disabled],
+:root.theme-dark [aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+/* dark 下 tooltip / popover 默认底色 (Vue 一些组件库默认白底) */
+:root.theme-dark [role="tooltip"],
+:root.theme-dark .tooltip,
+:root.theme-dark .popover {
+  background: var(--color-soft);
+  color: var(--color-text);
+  border-color: var(--color-line);
+}
+
+/* dark 下分割线/Hairline 兜底 */
+:root.theme-dark hr,
+:root.theme-dark .divider,
+:root.theme-dark .hairline {
+  border-color: var(--color-line);
+  background-color: var(--color-line);
+}
+
+/* dark 下 link 颜色 (默认 #F7931A 在黑底偏暗, 提亮一档) */
+:root.theme-dark a:not([class]) {
+  color: #4d8dff;
+}
+
+/* ============================================================
+ * 2026-05-10 (三): light 主题兑底 (按 主流交易所 清白页风格)
+ * 背景: 34 处页面硬编码 Dex 暖橙 (#FAFAFA / #F5F5F5 / 等),
+ * 用户切到 light 主题后这些块仍是暖橙, 跟 light 冷调冲突.
+ * 只在 :root.theme-light 生效, 不影响 dex 主题原生样子.
+ * ============================================================ */
+
+/* Dex 主黑黄 → light 中性冷白/卡白 */
+:root.theme-light [style*="background: #FAFAFA"],
+:root.theme-light [style*="background:#FAFAFA"],
+:root.theme-light [style*="background-color: #FAFAFA"],
+:root.theme-light [style*="background-color:#FAFAFA"],
+:root.theme-light [style*="background: #FAFAFA"],
+:root.theme-light [style*="background:#FAFAFA"] {
+  background: var(--color-bg) !important;
+  background-color: var(--color-bg) !important;
+}
+
+/* Dex 软底 浅金黄 → light 二级灰 */
+:root.theme-light [style*="background: #F5F5F5"],
+:root.theme-light [style*="background:#F5F5F5"],
+:root.theme-light [style*="background: #F5F5F5"],
+:root.theme-light [style*="background:#F5F5F5"],
+:root.theme-light [style*="background: #F7931A"],
+:root.theme-light [style*="background:#F7931A"],
+:root.theme-light [style*="background: #F7931A"] {
+  background: var(--color-soft) !important;
+}
+
+/* Dex 暖黄边框 → light 中性灯烟 */
+:root.theme-light [style*="border-color: #F5E8C6"],
+:root.theme-light [style*="border-color:#F5E8C6"],
+:root.theme-light [style*="border-color: #f5e8c6"],
+:root.theme-light [style*="border: 1px solid #F5E8C6"],
+:root.theme-light [style*="border:1px solid #F5E8C6"] {
+  border-color: var(--color-line) !important;
+}
+
+/* light 下 Dex 暖调文本 (#9C8270 棕调烟) → 中性灰 */
+:root.theme-light [style*="color: #9C8270"],
+:root.theme-light [style*="color:#9C8270"],
+:root.theme-light [style*="color: #9c8270"] {
+  color: var(--color-sub) !important;
+}
+
+/* light 下通用 class 兑底 (跟 dark 一致结构) */
+:root.theme-light .card,
+:root.theme-light .panel,
+:root.theme-light .ds-card,
+:root.theme-light .ds-panel,
+:root.theme-light .sheet,
+:root.theme-light .modal-content,
+:root.theme-light .dialog-content {
+  background: var(--color-card);
+  color: var(--color-text);
+}
+:root.theme-light .row,
+:root.theme-light .list-row,
+:root.theme-light .ds-row {
+  border-color: var(--color-line);
+}
+:root.theme-light hr,
+:root.theme-light .divider,
+:root.theme-light .hairline {
+  border-color: var(--color-line);
+  background-color: var(--color-line);
+}
+
+/* light 下 ::selection 颜色 (Dex 金黄高亮不变) */
+:root.theme-light ::selection {
+  background: rgba(247, 147, 26, 0.20);
+  color: var(--color-text);
+}
+
+.ds-z-index-max { z-index: var(--z-index-max); }
+
+/* ============ 列表行点击反馈 (移动端 ) ============
+ * 使用方法: 给行加 .row-tappable 即可获得点击反馈
+ * - 移动端 :active 触发 (替代不可用的 :hover)
+ * - 桌面端 :hover 提供等价反馈
+ * - 配合 -webkit-tap-highlight-color: transparent 关掉系统默认蓝色高亮
+ */
+.row-tappable {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease;
+}
+.row-tappable:hover {
+  background-color: rgba(247, 147, 26, 0.06);
+}
+.row-tappable:active {
+  background-color: rgba(247, 147, 26, 0.18);
+  transition: background-color 0s;
+}
+
+/* ============ 涨跌色规则切换 () ============
+ * useThemeStore 在 :root 加 .color-rule-gr (默认) 或 .color-rule-rg
+ * gr: --up=绿 --down=红 (默认, 根 :root 已定义无需覆盖)
+ * rg: --up=红 --down=绿 (反转, 供 A 股用户习惯)
+ */
+:root.color-rule-rg {
+  --up: var(--color-red);
+  --down: var(--color-green);
+  --up-bg: rgba(244, 91, 115, 0.12);
+  --down-bg: rgba(25, 195, 125, 0.12);
+  --up-flash-bg: rgba(244, 91, 115, 0.25);
+  --down-flash-bg: rgba(25, 195, 125, 0.25);
+}
+
+/* ============ 涨跌色软底 chip () ============ */
+.chip-up,
+.chip-down {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+}
+.chip-up   { color: var(--up);   background: var(--up-bg); }
+.chip-down { color: var(--down); background: var(--down-bg); }
+
+/* ============ 价格涨跌脉冲 (, 配合 usePriceFlash composable) ============ */
+.flash-up {
+  animation: flash-pulse-up 0.6s ease-out;
+}
+.flash-down {
+  animation: flash-pulse-down 0.6s ease-out;
+}
+@keyframes flash-pulse-up {
+  0%   { background-color: var(--up-flash-bg); }
+  100% { background-color: transparent; }
+}
+@keyframes flash-pulse-down {
+  0%   { background-color: var(--down-flash-bg); }
+  100% { background-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-up, .flash-down { animation: none; }
+}
+
+/* ============================================================================
+ * prefers-reduced-motion 全局兜底
+ *
+ * 尊重系统级 "减少动画" 偏好 (macOS: 辅助功能>显示>减少动画;
+ * iOS: 设置>辅助功能>动画效果>减弱动态效果; Windows: 设置>辅助功能>视觉效果>动画效果).
+ *
+ * WCAG 2.3.3 AAA: Animation from Interactions. 为前庭功能障碍 (vestibular disorder)
+ * 用户避免晕动症. 同时对癫痫/偏头痛敏感用户友好.
+ *
+ * 策略: 把所有动画/过渡时长压到 ~0.01ms (不是 0, 保留语义但用户感觉不到),
+ * iteration-count 固定 1 避免无限循环. 各组件可通过更特定的 @media 规则 override.
+ * ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

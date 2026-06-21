@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- SPA-no-PWA. 无条件每次访问都注销 SW + 清 caches, 让用户每次刷新都看最新代码. -->
+    <script>
+      (function () {
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            regs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+          }).catch(function () {});
+        }
+        if (typeof window !== "undefined" && window.caches) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) { try { caches.delete(k); } catch (e) {} });
+          }).catch(function () {});
+        }
+      })();
+    </script>
+    <!-- ⚡ Service Worker 一次性 legacy 清理 (v11 修复反复白屏)
+         旧版用 sessionStorage 防死循环, 但 PWA 冷启动 sessionStorage 会清, 导致
+         每次开 PWA 都 reload 一次, 用户看到白闪. 改 localStorage 标记: 一台设备
+         的整个 PWA 安装周期里只清理一次, 之后让 vite-plugin-pwa 的 workbox SW
+         (skipWaiting + clientsClaim 已配) 自然接管更新, 不再强制 reload. -->
+    <script>
+      (function () {
+        if (!('serviceWorker' in navigator)) return;
+        // 2026-05-15: 部署版本号. 每次构建 bump → 浏览器检测到版本不一致 → 强制清缓存.
+        // 解决 SW precache 缓存旧 JS chunk, 用户看到旧代码的问题.
+        var DEPLOY_VERSION = '20260516-1700';
+        var VER_KEY = '__dex_deploy_ver__';
+        try {
+          var prev = localStorage.getItem(VER_KEY);
+          if (prev !== DEPLOY_VERSION) {
+            localStorage.setItem(VER_KEY, DEPLOY_VERSION);
+            if (prev) {
+              // 版本不一致 → 清全部 SW + caches → reload
+              var jobs = [];
+              jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister(); }));
+              }).catch(function () {}));
+              if ('caches' in window) {
+                jobs.push(caches.keys().then(function (ks) {
+                  return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+                }).catch(function () {}));
+              }
+              Promise.all(jobs).then(function () { location.reload(); });
+              return;
+            }
+          }
+        } catch (e) { /* private mode */ }
+        // legacy SW cleanup (非 /sw.js 的旧 worker)
+        var DONE_KEY = '__dex_sw_legacy_cleanup_done_v2__';
+        try { if (localStorage.getItem(DONE_KEY) === '1') return; } catch (e) { /* private mode */ }
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          if (!regs || regs.length === 0) {
+            try { localStorage.setItem(DONE_KEY, '1'); } catch (e) {}
+            return;
+          }
+          var hasLegacy = regs.some(function (r) {
+            var sw = r.active || r.installing || r.waiting;
+            return sw && sw.scriptURL && !/\/sw\.js(\?|$)/.test(sw.scriptURL);
+          });
+          if (!hasLegacy) {
+            try { localStorage.setItem(DONE_KEY, '1'); } catch (e) {}
+            return;
+          }
+          Promise.all(regs.map(function (r) { return r.unregister(); }))
+            .then(function () { return caches && caches.keys ? caches.keys() : []; })
+            .then(function (keys) {
+              return Promise.all((keys || []).map(function (k) { return caches.delete(k); }));
+            })
+            .then(function () {
+              try { localStorage.setItem(DONE_KEY, '1'); } catch (e) {}
+              location.reload();
+            })
+            .catch(function () { /* noop */ });
+        }).catch(function () { /* noop */ });
+      })();
+    </script>
+    <!--
+      === Content Security Policy (示例, 默认不启用) ===
+      [SAFETY-SCRUBBED] 纯 UI 展示版不连任何真实后端/第三方数据源, 原 CSP 中的
+      connect-src 真实数据域白名单已移除。下面整段 CSP meta 保持注释关闭状态,
+      仅作为一份通用 CSP 硬化示例保留, 不影响 mock-only 行为。
+      - default-src 'self': 默认只载本域资源
+      - script-src 'self' 'wasm-unsafe-eval': 自托管脚本 + 必要的 wasm
+      - img-src 'self' data: blob:: 头像/二维码
+      - style-src 'self' 'unsafe-inline': Vue scoped style 需要 inline (CSS-in-JS)
+      - frame-ancestors 'none': 防 clickjacking iframe 嵌入
+      - base-uri 'self': 防 base 标签注入改导航
+      - form-action 'self': 防表单导出钓鱼
+      - object-src 'none': 全屏禁 plugin
+    -->
+    <!--
+    <meta http-equiv="Content-Security-Policy" content="
+      default-src 'self';
+      script-src 'self' 'wasm-unsafe-eval';
+      style-src 'self' 'unsafe-inline';
+      img-src 'self' data: blob: https:;
+      font-src 'self' data:;
+      connect-src 'self';
+      frame-ancestors 'none';
+      base-uri 'self';
+      form-action 'self';
+      object-src 'none';
+    " />
+    -->
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <!-- 修 (PWA 沉浸式): theme-color 与 body 背景 (#FFFCF2 米黄主色 / dark #0b0d12) 完全一致, status bar 无缝. -->
+    <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#FFFCF2" media="(prefers-color-scheme: light)" />
+    <!-- ⚡ v22 首屏 tabbar 贴底关键: HTML 解析阶段同步把 window.innerHeight 写到 --vh-px,
+         CSS 第一次评估时就有确定 物理高度, tabbar top 不会落在 safe-area 边沿首先闪一下. -->
+    <script>
+      (function () {
+        try {
+          document.documentElement.style.setProperty('--vh-px', window.innerHeight + 'px');
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="DEX UI Demo" />
+    <meta name="format-detection" content="telephone=no, email=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <title>DEX · UI Demo (mock data, not a real exchange)</title>
+    <!-- 修 (PWA 沉浸式 v9): inline 早期样式, HTML 解析瞬间页面就是米黄, 杜绝启动白闪.
+         Vue mount/CSS bundle 加载需要 100ms ~ 几秒, 这段时间走 inline style. -->
+    <style>
+      html, body { margin: 0; padding: 0; background: #FFFCF2; color: #1a1a1a;
+        font-family: system-ui, -apple-system, sans-serif; }
+      @media (prefers-color-scheme: dark) {
+        html, body { background: #0b0d12; color: #f0f0f0; }
+      }
+      #boot-fallback { position: fixed; inset: 0; display: flex; align-items: center;
+        justify-content: center; flex-direction: column; padding: 24px; text-align: center;
+        background: #FFFCF2; color: #1a1a1a; }
+      @media (prefers-color-scheme: dark) {
+        #boot-fallback { background: #0b0d12; color: #f0f0f0; }
+      }
+      /* Dex logo — 80×80 圆形 (2026-05-13 用户反馈: 不要方形, 改圆).
+         2026-05-14 用户反馈: "logo 转整个进度圈, 下面显示正在下载".
+         改为真实下载进度环 (SVG circle stroke-dashoffset 动态), 中心 logo 保留 pulse. */
+      #boot-fallback .logo-wrap { position: relative; width: 112px; height: 112px;
+        margin-bottom: 20px; display: flex; align-items: center; justify-content: center; }
+      #boot-fallback .progress-ring { position: absolute; inset: 0; width: 112px; height: 112px;
+        transform: rotate(-90deg); /* 从 12 点钟方向起 */ }
+      #boot-fallback .progress-ring .progress-bg { stroke: rgba(148, 163, 184, 0.18); }
+      #boot-fallback .progress-ring .progress-fg { stroke: #64748b;
+        transition: stroke-dashoffset 0.4s ease-out;
+        filter: drop-shadow(0 0 6px rgba(100, 116, 139, 0.5)); }
+      /* logo-img: 中性占位图标 (/icon.svg),无品牌。 */
+      #boot-fallback .logo-img { width: 80px; height: 80px; border-radius: 22px;
+        background: #334155 url('/icon.svg') center/contain no-repeat;
+        box-shadow: 0 6px 20px rgba(51, 65, 85, 0.25), 0 2px 6px rgba(0, 0, 0, 0.08);
+        animation: boot-pulse 1.8s ease-in-out infinite; display: block; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @keyframes boot-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+      }
+      #boot-fallback .brand { font-size: 18px; font-weight: 700; letter-spacing: 2px;
+        color: #64748b; }
+      #boot-fallback .tagline { margin-top: 6px; font-size: 12px; color: #b08a5a;
+        letter-spacing: 1.5px; opacity: 0.7; }
+      @media (prefers-color-scheme: dark) {
+        #boot-fallback .tagline { color: #8a7050; }
+      }
+      #boot-status { margin-top: 18px; color: #888; font-size: 13px; min-height: 18px;
+        display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      #boot-status .phase { color: #555; font-weight: 500; font-size: 14px; }
+      @media (prefers-color-scheme: dark) {
+        #boot-status .phase { color: #ccc; }
+      }
+      #boot-status .detail { color: #b08a5a; font-size: 12px; font-variant-numeric: tabular-nums;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.5px; }
+      @media (prefers-color-scheme: dark) {
+        #boot-status .detail { color: #8a7050; }
+      }
+      #boot-status .dots::after { content: '...'; display: inline-block; width: 18px;
+        text-align: left; animation: boot-dots 1.4s steps(4, end) infinite; overflow: hidden; }
+      @keyframes boot-dots { 0% { width: 0; } 100% { width: 18px; } }
+      #boot-error { margin-top: 24px; max-width: 80%; color: #d33; font-size: 12px;
+        font-family: monospace; white-space: pre-wrap; text-align: left; display: none; }
+      #boot-actions { display: none; margin-top: 18px; gap: 10px; flex-wrap: wrap;
+        justify-content: center; }
+      #boot-actions button { appearance: none; border: 0; cursor: pointer;
+        padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
+        font-family: inherit; transition: transform 0.1s ease, opacity 0.15s ease; }
+      #boot-actions button:active { transform: scale(0.96); opacity: 0.85; }
+      #boot-actions .btn-primary { background: linear-gradient(135deg, #f7931a, #ff6a00);
+        color: white; box-shadow: 0 3px 10px rgba(247, 147, 26, 0.35); }
+      #boot-actions .btn-secondary { background: rgba(0, 0, 0, 0.06); color: #555; }
+      @media (prefers-color-scheme: dark) {
+        #boot-actions .btn-secondary { background: rgba(255, 255, 255, 0.08); color: #ccc; }
+      }
+    </style>
+    <!-- [SAFETY-NEUTERED] Go wasm runtime 已移除(纯 UI 展示版不加载任何钱包/通道 wasm 引擎)。 -->
+  </head>
+  <body>
+    <div id="app">
+      <!-- Vue mount 之前/失败时的占位; 成功 mount 后会被替换. 米黄主体色, 跟 app 内容无缝. -->
+      <div id="boot-fallback">
+        <div class="logo-wrap">
+          <!-- 2026-05-14: 真实下载进度环. C = 2π·52 ≈ 326.73, 初始 dashoffset = 326.73 (0%).
+               JS 实时根据 PerformanceObserver resource transferSize / 时间双源更新. -->
+          <svg class="progress-ring" viewBox="0 0 112 112" aria-hidden="true">
+            <circle class="progress-bg" cx="56" cy="56" r="52" fill="none" stroke-width="3"/>
+            <circle class="progress-fg" cx="56" cy="56" r="52" fill="none" stroke-width="3"
+                    stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="326.73"/>
+          </svg>
+          <!-- 中性占位图标 (/icon.svg),无品牌。 -->
+          <div class="logo-img" role="img" aria-label="UI Demo"></div>
+        </div>
+        <div class="brand">UI Demo</div>
+        <!-- 2026-05-15: 需求移除 tagline -->
+        <div id="boot-status">
+          <div class="phase" id="boot-phase">加载界面<span class="dots"></span></div>
+          <div class="detail" id="boot-detail">演示版 · 加载中</div>
+        </div>
+        <div id="boot-error"></div>
+        <div id="boot-actions">
+          <button class="btn-primary" id="boot-retry">重试 (刷新)</button>
+          <button class="btn-secondary" id="boot-clear">清缓存重载</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      // 启动观测 + 超时 UX:
+      //   5s   - 提示"跨境慢, 首次 10-20s 正常"
+      //   30s  - 出现 [重试] [清缓存重载] 按钮; 之前是 60s 太久, 用户体感卡死.
+      //   30s+ - 仍能继续后台加载, 不强制 reload; 用户可主动点按钮.
+      // 清缓存逻辑: unregister 所有 SW + 清 caches + localStorage 部分 key + reload.
+      window.__bootStart = Date.now();
+      window.addEventListener('error', function (e) {
+        var box = document.getElementById('boot-error');
+        if (!box) return;
+        box.style.display = 'block';
+        box.textContent = (box.textContent || '') + '\n[error] ' + (e.error && e.error.stack || e.message || e.filename + ':' + e.lineno);
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var box = document.getElementById('boot-error');
+        if (!box) return;
+        box.style.display = 'block';
+        box.textContent = (box.textContent || '') + '\n[promise] ' + (e.reason && e.reason.stack || e.reason);
+      });
+      // 2026-05-14: 真实启动进度. 用户反馈"加载一圈完就要打开, 这个进度要和转圈匹配上".
+      // 三阶段权重映射到 0-100%:
+      //   [0,   50%]  下载: PerformanceObserver transferSize 累加 / EXPECTED_BYTES
+      //   [50,  90%]  时间填充: 下载到位后 main.ts 还在 parse + Vue 初始化 + Worker 握手 (2-5s)
+      //   [90, 100%]  Vue mount 触发 window.__dexBootDone() → 200ms 内冲到 100% + 圈完淡出
+      // 关键: 进度走到 100% 一定意味着 Vue 已 mount, 不会出现"圈完了还没打开"的脱节.
+      (function setupBootProgress() {
+        var EXPECTED_BYTES = 5_500_000;
+        var CIRCUMFERENCE = 326.73;
+        var downloaded = 0;
+        var startTime = Date.now();
+        var vueMounted = false;
+        var finalRamp = 0; // 0..1, mount 后 200ms 内从当前进度升到 100%
+        var finalRampStart = 0;
+        var fgEl = document.querySelector('#boot-fallback .progress-fg');
+        var phaseEl = document.getElementById('boot-phase');
+        var detailEl = document.getElementById('boot-detail');
+        var fallbackEl = document.getElementById('boot-fallback');
+        var lastRatio = 0;
+
+        function currentRatio() {
+          if (vueMounted) {
+            var dt = Date.now() - finalRampStart;
+            var lerp = Math.min(1, dt / 200);
+            return lastRatio + (1 - lastRatio) * lerp;
+          }
+          // 下载部分占 50% — downloaded / EXPECTED_BYTES, 满了停在 0.5
+          var downloadRatio = Math.min(1, downloaded / EXPECTED_BYTES) * 0.5;
+          // 时间部分占 40% — 12s 慢慢爬, 走到 0.9 (90%) 停, 等 Vue mount
+          var timeRatio = Math.min(0.4, (Date.now() - startTime) / 12000 * 0.4);
+          return Math.max(downloadRatio + timeRatio * 0.5, downloadRatio, timeRatio);
+        }
+
+        function update() {
+          if (!document.getElementById('boot-fallback')) return;
+          var ratio = currentRatio();
+          // 单调递增, 防止抖动倒退
+          if (ratio < lastRatio && !vueMounted) ratio = lastRatio;
+          lastRatio = ratio;
+          if (fgEl) fgEl.setAttribute('stroke-dashoffset', String(CIRCUMFERENCE * (1 - ratio)));
+          if (detailEl) {
+            var mb = (downloaded / 1024 / 1024).toFixed(1);
+            detailEl.textContent = mb + ' / ' + (EXPECTED_BYTES / 1024 / 1024).toFixed(1) + ' MB · ' + Math.round(ratio * 100) + '%';
+          }
+        }
+
+        try {
+          new PerformanceObserver(function (list) {
+            list.getEntries().forEach(function (e) {
+              if (e.transferSize > 0) downloaded += e.transferSize;
+            });
+            update();
+          }).observe({ type: 'resource', buffered: true });
+        } catch (_) {}
+
+        var timer = setInterval(function () {
+          if (!document.getElementById('boot-fallback')) {
+            clearInterval(timer);
+            return;
+          }
+          update();
+          // 若 vueMounted 且 ramp 完, 200ms 内淡出
+          if (vueMounted && Date.now() - finalRampStart >= 200) {
+            clearInterval(timer);
+            if (fallbackEl) {
+              fallbackEl.style.transition = 'opacity 0.25s ease-out';
+              fallbackEl.style.opacity = '0';
+              setTimeout(function () {
+                if (fallbackEl && fallbackEl.parentNode) {
+                  fallbackEl.parentNode.removeChild(fallbackEl);
+                }
+              }, 280);
+            }
+          }
+        }, 80);
+
+        // 阶段文字 — 真实时间触发, 但 vueMounted 后 phase 文字会跳到 "完成"
+        var phases = [
+          { t: 3000,  msg: '加载核心模块' },
+          { t: 8000,  msg: '初始化钱包内核' },
+          { t: 15000, msg: '准备界面' },
+          { t: 25000, msg: '加载较慢, 跨境网络首次 10-30s 正常' },
+        ];
+        phases.forEach(function (p) {
+          setTimeout(function () {
+            if (!document.getElementById('boot-fallback') || vueMounted) return;
+            if (phaseEl) phaseEl.innerHTML = p.msg + '<span class="dots"></span>';
+          }, p.t);
+        });
+
+        // 公开 API: Vue mount 完成时由 main.ts 调用. 进度立刻冲到 100% + 淡出.
+        window.__dexBootDone = function () {
+          if (vueMounted) return;
+          vueMounted = true;
+          finalRampStart = Date.now();
+          if (phaseEl) {
+            phaseEl.textContent = '完成';
+            phaseEl.style.color = '#10b981';
+          }
+        };
+
+        update();
+      })();
+      // 2026-05-14: chunk 加载失败类错误立即触发自动清缓存 (不等 30s)
+      //   - SW 缓存老 index.html 指向已清理 chunk hash → Importing a module script failed
+      //   - 用户无需手动操作, sessionStorage 防循环
+      function isBootStaleError(text) {
+        if (!text) return false;
+        return text.indexOf('Importing a module script failed') >= 0
+            || text.indexOf('Failed to fetch dynamically imported module') >= 0
+            || text.indexOf('error loading dynamically imported module') >= 0
+            || text.indexOf("'text/html' is not") >= 0
+            || text.indexOf('not a valid JavaScript MIME type') >= 0;
+      }
+      // 2026-05-14: 清缓存执行器 — 抽出函数让 autoClearOnce 和按钮 click 共用,
+      // 避免 wireBootButtons 还没跑时 autoClearOnce 拿不到 onclick.
+      function performClearCache() {
+        var jobs = [];
+        if ('serviceWorker' in navigator) {
+          jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }).catch(function () {}));
+        }
+        if ('caches' in window) {
+          jobs.push(caches.keys().then(function (ks) {
+            return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+          }).catch(function () {}));
+        }
+        try {
+          Object.keys(localStorage).forEach(function (k) {
+            if (k.indexOf('__dex_sw_') === 0 || k.indexOf('workbox-') === 0) {
+              localStorage.removeItem(k);
+            }
+          });
+        } catch (e) {}
+        Promise.all(jobs).then(function () { location.reload(); });
+        setTimeout(function () { location.reload(); }, 5000); // 5s 兜底强 reload
+      }
+      function autoClearOnce(reason) {
+        try {
+          var flag = 'dex.splash-auto-clear';
+          var last = Number(sessionStorage.getItem(flag) || 0);
+          // 60s cooldown — 跟 main.ts recoverFromStaleAssets 对齐, 防 reload 死循环
+          if (last && Date.now() - last < 60000) return false;
+          sessionStorage.setItem(flag, String(Date.now()));
+        } catch (e) { /* private mode 不行就算 */ }
+        console.warn('[splash] auto-clear-cache →', reason);
+        var p = document.getElementById('boot-phase');
+        var actions = document.getElementById('boot-actions');
+        if (p) { p.textContent = '检测到缓存失效, 自动清理中'; p.style.color = '#f7a23c'; }
+        if (actions) actions.style.display = 'none';
+        performClearCache();
+        return true;
+      }
+      // 启动期 chunk 404 错误 — 尽早自动清 (不等 30s)
+      window.addEventListener('error', function (e) {
+        var msg = (e && e.error && (e.error.stack || e.error.message)) || (e && e.message) || '';
+        if (isBootStaleError(msg) && document.getElementById('boot-fallback')) {
+          autoClearOnce('window.error: ' + msg.slice(0, 100));
+        }
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var msg = (e && e.reason && (e.reason.stack || e.reason.message || String(e.reason))) || '';
+        if (isBootStaleError(msg) && document.getElementById('boot-fallback')) {
+          autoClearOnce('unhandledrejection: ' + msg.slice(0, 100));
+        }
+      });
+      setTimeout(function () {
+        if (!document.getElementById('boot-fallback')) return; // Vue 已 mount 成功
+        var p = document.getElementById('boot-phase');
+        var actions = document.getElementById('boot-actions');
+        if (p) {
+          p.textContent = '⚠ 加载超过 30s, 自动清缓存中';
+          p.style.color = '#ff5b5b';
+        }
+        if (actions) actions.style.display = 'flex';
+        // 30s 还没启动 = 大概率 SW 缓存污染, 自动清缓存而不是等用户点按钮.
+        // cooldown 60s 防死循环. 用户看到 "清理中..." → 自动 reload → 拿新 index 成功启动.
+        autoClearOnce('30s boot timeout');
+      }, 30000);
+      // 按钮 wiring (DOMContentLoaded 之后立刻可用, 因为 fallback DOM 是 inline 渲染)
+      function wireBootButtons() {
+        var retry = document.getElementById('boot-retry');
+        var clear = document.getElementById('boot-clear');
+        if (retry) retry.onclick = function () { location.reload(); };
+        if (clear) clear.onclick = function () {
+          var actions = document.getElementById('boot-actions');
+          var p = document.getElementById('boot-phase');
+          if (p) p.textContent = '清理中';
+          if (actions) actions.style.display = 'none';
+          performClearCache();
+        };
+      }
+      if (document.readyState !== 'loading') wireBootButtons();
+      else document.addEventListener('DOMContentLoaded', wireBootButtons);
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

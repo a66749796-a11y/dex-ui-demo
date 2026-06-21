@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-*/
+.env
+.env.*
+!.env.example
+*.log
+*.pid
+.DS_Store
+.vite/
+src-tauri/target/
+.stfolder/
+.stignore
+.claude/
+*.tsbuildinfo

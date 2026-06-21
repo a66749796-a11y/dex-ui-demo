@@ -1,0 +1,46 @@
+{
+  "id": "/app",
+  "name": "DEX UI Demo (mock data, not a real exchange)",
+  "short_name": "UI Demo",
+  "description": "纯前端 UI 演示项目 · 全部为 mock 数据 · 不连接任何真实后端 / 钱包 / 交易,不具备真实交易能力.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "window-controls-overlay", "standalone"],
+  "background_color": "#FFFCF2",
+  "theme_color": "#FFFCF2",
+  "orientation": "portrait",
+  "categories": ["utilities"],
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "钱包",
+      "short_name": "钱包",
+      "description": "钱包界面演示",
+      "url": "/wallet/btc",
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "行情",
+      "short_name": "行情",
+      "description": "行情界面演示",
+      "url": "/",
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}

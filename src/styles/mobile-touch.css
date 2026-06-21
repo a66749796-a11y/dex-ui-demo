@@ -1,0 +1,607 @@
+/* 
+ * 移动端触控优化 CSS
+ * 为Dex小比特币应用提供专业的移动端触控体验
+ * 参考主流交易平台的最佳实践
+ */
+
+/* ==================== 基础触控优化 ==================== */
+
+/* 0. 全局滚动条隐藏 (移动端 UX 标准, 移动端 UX 标准) */
+html, body, * {
+  scrollbar-width: none;       /* Firefox */
+  -ms-overflow-style: none;    /* IE/Edge */
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+/* 1. 全局触控优化 */
+* {
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1); /* 触摸高亮颜色 */
+  -webkit-touch-callout: none; /* 禁用长按菜单 */
+  -webkit-user-select: none; /* 禁用文本选择 */
+  user-select: none;
+  box-sizing: border-box;
+}
+
+/* 允许输入框和可编辑区域选择文本 */
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 2. 滚动优化 - 完全隐藏滚动条 (移动端 UX 标准, 移动端 UX 标准) */
+.mobile-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch; /* iOS弹性滚动 */
+  scrollbar-width: none; /* Firefox 隐藏 */
+  -ms-overflow-style: none; /* IE/Edge 隐藏 */
+}
+
+.mobile-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 3. 触摸反馈类 */
+.touch-feedback {
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.touch-feedback:active {
+  transform: scale(0.97);
+  opacity: 0.8;
+}
+
+.touch-feedback-soft:active {
+  transform: scale(0.99);
+  opacity: 0.9;
+}
+
+/* 触摸涟漪效果 */
+.touch-ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.touch-ripple::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.5);
+  opacity: 0;
+  border-radius: 100%;
+  transform: scale(1, 1) translate(-50%, -50%);
+  transform-origin: 50% 50%;
+}
+
+.touch-ripple:focus:not(:active)::after {
+  animation: ripple 1s ease-out;
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0, 0);
+    opacity: 0.5;
+  }
+  20% {
+    transform: scale(25, 25);
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(40, 40);
+  }
+}
+
+/* ==================== 手势识别优化 ==================== */
+
+/* 4. 滑动操作容器 */
+.swipe-container {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+
+.swipe-content {
+  transition: transform 0.3s ease;
+  width: 100%;
+}
+
+.swipe-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-right: 12px;
+  background: linear-gradient(to left, rgba(247, 147, 26, 0.9), rgba(247, 147, 26, 0.7));
+  transform: translateX(100%);
+  transition: transform 0.3s ease;
+}
+
+.swipe-container.swipe-active .swipe-actions {
+  transform: translateX(0);
+}
+
+.swipe-action-btn {
+  padding: 8px 16px;
+  background: white;
+  color: #f7931a;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 14px;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+/* 5. 下拉刷新 */
+.pull-to-refresh {
+  position: relative;
+  overflow: hidden;
+}
+
+.pull-refresh-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-100%);
+  transition: transform 0.3s ease;
+  background: rgba(247, 147, 26, 0.1);
+  color: #f7931a;
+  font-weight: 700;
+}
+
+.pull-refresh-indicator.active {
+  transform: translateY(0);
+}
+
+.pull-refresh-spinner {
+  width: 24px;
+  height: 24px;
+  border: 3px solid rgba(247, 147, 26, 0.3);
+  border-top-color: #f7931a;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-right: 10px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ==================== 输入优化 ==================== */
+
+/* 6. 移动端输入框优化 */
+.mobile-input {
+  font-size: 16px !important; /* 防止iOS缩放 */
+  padding: 12px 16px !important;
+  border-radius: 10px !important;
+  border: 2px solid #EAECEF !important;
+  background: white !important;
+  min-height: 52px !important;
+}
+
+.mobile-input:focus {
+  border-color: #f7931a !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(247, 147, 26, 0.1) !important;
+}
+
+/* 防止iOS输入框缩放 */
+@media screen and (max-width: 768px) {
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="password"],
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* 7. 虚拟键盘优化 */
+.keyboard-avoiding {
+  transition: transform 0.3s ease;
+}
+
+/* ==================== 按钮优化 ==================== */
+
+/* 8. 移动端按钮优化 */
+.mobile-btn {
+  min-height: 52px !important;
+  padding: 0 24px !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  border-radius: 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.2s ease !important;
+  border: none !important;
+  cursor: pointer !important;
+}
+
+.mobile-btn:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+.mobile-btn-primary {
+  background: linear-gradient(135deg, #F7931A 0%, #F7931A 100%) !important;
+  color: white !important;
+  box-shadow: 0 4px 12px rgba(247, 147, 26, 0.3) !important;
+}
+
+.mobile-btn-secondary {
+  background: white !important;
+  color: #f7931a !important;
+  border: 2px solid #f7931a !important;
+}
+
+.mobile-btn-danger {
+  background: linear-gradient(135deg, #F45B73 0%, #F45B73 100%) !important;
+  color: white !important;
+  box-shadow: 0 4px 12px rgba(244, 91, 115, 0.3) !important;
+}
+
+/* 9. 按钮组优化 */
+.btn-group-mobile {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  background: #FAFAFA;
+  border-top: 1px solid #EAECEF;
+}
+
+.btn-group-mobile .mobile-btn {
+  flex: 1;
+}
+
+/* ==================== 列表优化 ==================== */
+
+/* 10. 移动端列表项 */
+.mobile-list-item {
+  padding: 16px;
+  background: white;
+  border-bottom: 1px solid #EAECEF;
+  display: flex;
+  align-items: center;
+  transition: background 0.2s ease;
+}
+
+.mobile-list-item:active {
+  background: #FAFAFA;
+}
+
+.mobile-list-item:last-child {
+  border-bottom: none;
+}
+
+.mobile-list-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(247, 147, 26, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 16px;
+  color: #f7931a;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.mobile-list-content {
+  flex: 1;
+}
+
+.mobile-list-title {
+  font-weight: 700;
+  font-size: 16px;
+  color: #1E2329;
+  margin-bottom: 4px;
+}
+
+.mobile-list-subtitle {
+  font-size: 14px;
+  color: #707A8A;
+}
+
+.mobile-list-arrow {
+  color: #707A8A;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* 11. 可滑动列表项 */
+.swipeable-list-item {
+  composes: mobile-list-item;
+  composes: swipe-container;
+}
+
+/* ==================== 模态框和弹窗优化 ==================== */
+
+/* 12. 移动端模态框 */
+.mobile-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.mobile-modal-content {
+  background: white;
+  border-radius: 20px 20px 0 0;
+  width: 100%;
+  max-width: 500px;
+  max-height: 80vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.mobile-modal-header {
+  padding: 20px;
+  border-bottom: 1px solid #EAECEF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mobile-modal-title {
+  font-weight: 700;
+  font-size: 18px;
+  color: #1E2329;
+}
+
+.mobile-modal-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #707A8A;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.mobile-modal-body {
+  padding: 20px;
+}
+
+/* 13. 底部操作栏 */
+.mobile-action-sheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: white;
+  border-radius: 20px 20px 0 0;
+  z-index: 1000;
+  padding-bottom: env(safe-area-inset-bottom, 20px);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.mobile-action-sheet-header {
+  padding: 16px;
+  text-align: center;
+  border-bottom: 1px solid #EAECEF;
+  position: relative;
+}
+
+.mobile-action-sheet-handle {
+  width: 40px;
+  height: 4px;
+  background: #d1d5db;
+  border-radius: 2px;
+  margin: 0 auto 12px;
+}
+
+.mobile-action-sheet-title {
+  font-weight: 700;
+  font-size: 16px;
+  color: #1E2329;
+}
+
+.mobile-action-sheet-options {
+  padding: 8px 0;
+}
+
+.mobile-action-sheet-option {
+  padding: 16px;
+  text-align: center;
+  font-size: 16px;
+  color: #1E2329;
+  border-bottom: 1px solid #f3f4f6;
+  transition: background 0.2s ease;
+}
+
+.mobile-action-sheet-option:active {
+  background: #FAFAFA;
+}
+
+.mobile-action-sheet-option.destructive {
+  color: #F45B73;
+  font-weight: 700;
+}
+
+.mobile-action-sheet-cancel {
+  margin-top: 8px;
+  padding: 16px;
+  text-align: center;
+  font-size: 16px;
+  color: #707A8A;
+  background: #FAFAFA;
+  border-radius: 0 0 20px 20px;
+}
+
+/* ==================== 手势指示器 ==================== */
+
+/* 14. 手势提示 */
+.gesture-hint {
+  position: fixed;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  padding: 12px 20px;
+  border-radius: 25px;
+  font-size: 14px;
+  font-weight: 700;
+  z-index: 999;
+  animation: fadeInOut 3s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@keyframes fadeInOut {
+  0%, 100% { opacity: 0; }
+  10%, 90% { opacity: 1; }
+}
+
+.gesture-hint-icon {
+  font-size: 18px;
+}
+
+/* ==================== 响应式断点 ==================== */
+
+/* 15. 移动端断点 */
+@media (max-width: 768px) {
+  .mobile-only {
+    display: block !important;
+  }
+  
+  .desktop-only {
+    display: none !important;
+  }
+  
+  /* 触摸目标最小尺寸 */
+  button, 
+  a, 
+  input[type="button"], 
+  input[type="submit"],
+  .clickable {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (min-width: 769px) {
+  .mobile-only {
+    display: none !important;
+  }
+  
+  .desktop-only {
+    display: block !important;
+  }
+}
+
+/* ==================== 性能优化 ==================== */
+
+/* 16. 触控性能优化 */
+.touch-performance {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 17. 减少重绘 */
+.reduce-repaint {
+  transform: translateZ(0);
+}
+
+/* ==================== 安全区域适配 ==================== */
+
+/* 18. iOS安全区域 */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-area-left {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.safe-area-right {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* 19. 全屏安全区域 */
+.safe-area-inset {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* ==================== 工具类 ==================== */
+
+/* 20. 触摸工具类 */
+.no-touch {
+  pointer-events: none;
+}
+
+.all-touch {
+  pointer-events: all;
+}
+
+.touch-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.touch-drag {
+  cursor: grab;
+}
+
+.touch-drag:active {
+  cursor: grabbing;
+}
+
+.touch-zoom {
+  cursor: zoom-in;
+}
+
+.touch-zoom:active {
+  cursor: zoom-out;
+}
